@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { collectionLastModified } from '../lib/sitemap-freshness';
 
 const root = process.cwd();
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
@@ -104,6 +105,15 @@ const sitemap = read('app/sitemap.ts');
 assert(!sitemap.includes('const now = new Date()'), 'sitemap should not stamp every hub URL with the current request time');
 assert(sitemap.includes('brandsWithReviewedHotels') && sitemap.includes('destinationsWithReviewedHotels'), 'sitemap should exclude brand and destination pages without reviewed hotels');
 assert(sitemap.includes('hasIndexableHotelShortlist(hotels)'), 'sitemap should share the shortlist indexability predicate');
+assert((sitemap.match(/lastModified: collectionLastModified\(/g) || []).length === 3, 'brand, destination and shortlist dates should include listed hotel freshness');
+const parent = { updated_at: '2026-03-05T12:14:12.072Z' };
+const refreshedHotel = { updated_at: new Date('2026-11-09T11:11:11.943Z') };
+assert(collectionLastModified(parent, [refreshedHotel])?.toISOString() === '2026-11-09T11:11:11.943Z', 'a hotel refresh should advance the containing collection date');
+assert(collectionLastModified(refreshedHotel, [parent])?.toISOString() === '2026-11-09T11:11:11.943Z', 'a newer parent date should be preserved');
+assert(collectionLastModified({}, []) === undefined, 'undated collections must not invent freshness');
+assert(collectionLastModified({ updated_at: 'invalid', created_at: '2026-01-01' }, [{ updated_at: null }])?.toISOString() === '2026-01-01T00:00:00.000Z', 'invalid update dates should fall back to valid source creation dates');
+assert(collectionLastModified({ updated_at: 'invalid' }, [{ created_at: '' }]) === undefined, 'invalid dates must not reach XML');
+assert(collectionLastModified(parent, [{ updated_at: '2025-01-01' }, refreshedHotel])?.toISOString() === collectionLastModified(parent, [refreshedHotel, { updated_at: '2025-01-01' }])?.toISOString(), 'collection dates must not depend on hotel ordering');
 
 const shortlistIndex = read('app/best-luxury-hotels/page.tsx');
 const shortlistDetail = read('app/best-luxury-hotels/[slug]/page.tsx');

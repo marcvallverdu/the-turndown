@@ -9,6 +9,7 @@ import {
   getHotelsForDestination
 } from '@/lib/db';
 import { hasIndexableHotelShortlist } from '@/lib/seo';
+import { collectionLastModified } from '@/lib/sitemap-freshness';
 
 export const revalidate = 1;
 
@@ -64,17 +65,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${baseUrl}/reviews/${hotel.slug}`,
       lastModified: new Date(hotel.updated_at || hotel.created_at)
     })),
-    ...brandsWithReviewedHotels.map(({ brand }) => ({
+    ...brandsWithReviewedHotels.map(({ brand, hotels }) => ({
       url: `${baseUrl}/brands/${brand.slug}`,
-      lastModified: new Date(brand.updated_at || brand.created_at)
+      lastModified: collectionLastModified(brand, hotels)
     })),
-    ...destinationsWithReviewedHotels.map(({ destination }) => ({
+    ...destinationsWithReviewedHotels.map(({ destination, hotels }) => ({
       url: `${baseUrl}/destinations/${destination.slug}`,
-      lastModified: new Date(destination.updated_at || destination.created_at)
+      lastModified: collectionLastModified(destination, hotels)
     })),
-    ...destinationsWithLandingPages.map(({ destination }) => ({
+    ...destinationsWithLandingPages.map(({ destination, hotels }) => ({
       url: `${baseUrl}/best-luxury-hotels/${destination.slug}`,
-      lastModified: new Date(destination.updated_at || destination.created_at)
+      lastModified: collectionLastModified(destination, hotels)
     })),
     ...articles.map((article) => ({
       url: `${baseUrl}/${articleCategoryPaths[article.category]}/${article.slug}`,
